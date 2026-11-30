@@ -1,12 +1,15 @@
-// Web Audio & Playback Controller for Shadow Cage
+// Reliable Native HTML5 Audio Controller for Shadow Cage (Mobile + Desktop)
 (function () {
   class WebAudioController {
     constructor() {
       this.dictationEl = new Audio();
       this.dictationEl.preload = "auto";
       this.sfxEl = new Audio();
+      this.sfxEl.preload = "auto";
       this.foleyEl = new Audio();
+      this.foleyEl.preload = "auto";
       this.ambientEl = new Audio("./audio_1/ambient_loop.wav");
+      this.ambientEl.preload = "auto";
       this.ambientEl.loop = true;
 
       this.activeAsset = null;
@@ -19,51 +22,25 @@
       this.ambientSfxVol = 0.55;
       this.ambientPaused = false;
       this.listeners = new Set();
-
-      this.audioCtx = null;
-      this.reverbReady = false;
+      this._unlocked = false;
 
       this._bindDictationEvents();
+      this._bindGlobalUnlock();
     }
 
-    _ensureWebAudioReverb() {
-      if (this.reverbReady || window.location.protocol === "file:") return;
-      try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        this.audioCtx = new Ctx();
-        const impulseLen = Math.floor(this.audioCtx.sampleRate * 0.55);
-        const impulse = this.audioCtx.createBuffer(2, impulseLen, this.audioCtx.sampleRate);
-        for (let ch = 0; ch < 2; ch++) {
-          const data = impulse.getChannelData(ch);
-          for (let i = 0; i < impulseLen; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / impulseLen, 3.2) * 0.35;
-          }
-        }
-        const convolver = this.audioCtx.createConvolver();
-        convolver.buffer = impulse;
-        const dryGain = this.audioCtx.createGain();
-        dryGain.gain.value = 0.86;
-        const wetGain = this.audioCtx.createGain();
-        wetGain.gain.value = 0.16;
-
-        [this.dictationEl, this.sfxEl].forEach((el) => {
-          const src = this.audioCtx.createMediaElementSource(el);
-          src.connect(dryGain);
-          src.connect(convolver);
+    _bindGlobalUnlock() {
+      const unlock = () => {
+        if (this._unlocked) return;
+        this._unlocked = true;
+        // Silently prime channels inside direct user gesture so delayed playback works on mobile
+        [this.dictationEl, this.sfxEl, this.foleyEl].forEach((el) => {
+          try {
+            if (!el.src) el.muted = true;
+          } catch (_) {}
         });
-        convolver.connect(wetGain);
-        dryGain.connect(this.audioCtx.destination);
-        wetGain.connect(this.audioCtx.destination);
-        this.reverbReady = true;
-      } catch (_) {}
-    }
-
-    _unlockCtx() {
-      this._ensureWebAudioReverb();
-      if (this.audioCtx && this.audioCtx.state === "suspended") {
-        this.audioCtx.resume().catch(() => {});
-      }
+      };
+      window.addEventListener("pointerdown", unlock, { passive: true, once: true });
+      window.addEventListener("keydown", unlock, { passive: true, once: true });
     }
 
     onProgress(fn) {
@@ -98,7 +75,7 @@
         }
         this._emit();
       });
-      this.dictationEl.addEventListener("play", () => {
+      this.dictationEl.addEventListener("playing", () => {
         this.isPlaying = true;
         this.isPaused = false;
         this._emit();
@@ -116,6 +93,16 @@
         this.positionSec = this.durationSec;
         this._emit();
       });
+    }
+
+    _safePlay(el, onBlocked) {
+      el.muted = false;
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          if (onBlocked) onBlocked();
+        });
+      }
     }
 
     configureVolumes(voiceVol, ambientSfxVol, isAmbientPaused) {
@@ -138,7 +125,7 @@
       }
       this.ambientEl.volume = this.ambientSfxVol * 0.40;
       if (this.ambientEl.paused) {
-        this.ambientEl.play().catch(() => {});
+        this._safePlay(this.ambientEl);
       }
     }
 
@@ -153,26 +140,32 @@
     }
 
     playDictation(assetPath) {
-      this._unlockCtx();
       const src = `./${assetPath}`;
       this.activeAsset = assetPath;
+      this.dictationEl.pause();
       this.dictationEl.src = src;
+      this.dictationEl.load();
       this.dictationEl.volume = this.voiceVol;
-      this.dictationEl.currentTime = 0;
       this.positionSec = 0;
       this.durationSec = 0;
-      this.dictationEl.play().catch(() => {});
+      this._safePlay(this.dictationEl, () => {
+        this.isPlaying = false;
+        this.isPaused = false;
+        this._emit();
+      });
       this._emit();
     }
 
     toggleDictation(assetPath) {
-      this._unlockCtx();
-      if (this.activeAsset === assetPath) {
+      if (this.activeAsset === assetPath && this.dictationEl.src) {
         if (!this.dictationEl.paused && !this.dictationEl.ended) {
           this.dictationEl.pause();
         } else {
           if (this.dictationEl.ended) this.dictationEl.currentTime = 0;
-          this.dictationEl.play().catch(() => {});
+          this._safePlay(this.dictationEl, () => {
+            this.isPlaying = false;
+            this._emit();
+          });
         }
       } else {
         this.playDictation(assetPath);
@@ -180,17 +173,17 @@
     }
 
     seekDictationTo(assetPath, targetSec) {
-      this._unlockCtx();
       if (this.activeAsset !== assetPath) {
         this.activeAsset = assetPath;
         this.dictationEl.src = `./${assetPath}`;
+        this.dictationEl.load();
         this.dictationEl.volume = this.voiceVol;
         this.dictationEl.addEventListener(
           "loadedmetadata",
           () => {
             const dur = Number.isFinite(this.dictationEl.duration) ? this.dictationEl.duration : 0;
             this.dictationEl.currentTime = Math.max(0, Math.min(dur, targetSec));
-            this.dictationEl.play().catch(() => {});
+            this._safePlay(this.dictationEl);
           },
           { once: true }
         );
@@ -213,7 +206,9 @@
 
     stopDictation() {
       this.dictationEl.pause();
-      this.dictationEl.currentTime = 0;
+      try {
+        this.dictationEl.currentTime = 0;
+      } catch (_) {}
       this.activeAsset = null;
       this.isPlaying = false;
       this.isPaused = false;
@@ -223,27 +218,30 @@
     }
 
     playOneShot(assetPath, pauseDictation = true) {
-      this._unlockCtx();
       if (pauseDictation && !this.dictationEl.paused) {
         this.dictationEl.pause();
       }
+      this.sfxEl.pause();
       this.sfxEl.src = `./${assetPath}`;
+      this.sfxEl.load();
       this.sfxEl.volume = this.voiceVol;
-      this.sfxEl.currentTime = 0;
-      this.sfxEl.play().catch(() => {});
+      this._safePlay(this.sfxEl);
     }
 
     playFoley(assetPath) {
+      this.foleyEl.pause();
       this.foleyEl.src = `./${assetPath}`;
+      this.foleyEl.load();
       this.foleyEl.volume = this.ambientSfxVol;
-      this.foleyEl.currentTime = 0;
-      this.foleyEl.play().catch(() => {});
+      this._safePlay(this.foleyEl);
     }
 
     stopAll() {
       this.stopDictation();
       this.sfxEl.pause();
-      this.sfxEl.currentTime = 0;
+      try {
+        this.sfxEl.currentTime = 0;
+      } catch (_) {}
     }
 
     vibrateBlackout() {
