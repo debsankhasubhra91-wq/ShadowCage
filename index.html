@@ -26,12 +26,12 @@
         var msg = document.getElementById("boot-msg");
         if (msg && window.__shadowMissing.length > 0) {
           msg.style.color = "#ff7a88";
-          msg.innerHTML = "Missing game files on server:<br><b>" + window.__shadowMissing.join(", ") + "</b><br><br>Make sure the <code>js/</code> and <code>assets/</code> folders are uploaded to your GitHub repo.";
+          msg.innerHTML = "Missing game files on server:<br><b>" + window.__shadowMissing.join(", ") + "</b><br><br>Make sure <code>cases_data.js</code> and the <code>js/</code> folder are uploaded to your GitHub repo.";
         }
       }, 600);
     });
   </script>
-  <script src="./assets/cases_data.js" onerror="__markMissing('assets/cases_data.js')"></script>
+  <script src="./cases_data.js" onerror="__markMissing('cases_data.js')"></script>
   <script src="./js/audio.js" onerror="__markMissing('js/audio.js')"></script>
   <script src="./js/minigames.js" onerror="__markMissing('js/minigames.js')"></script>
   <script src="./js/app.js" onerror="__markMissing('js/app.js')"></script>
