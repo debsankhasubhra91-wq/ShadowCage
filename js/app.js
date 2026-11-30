@@ -626,7 +626,7 @@
     const intro = CATALOG.intro;
     viewport.innerHTML = `
       <div class="fpp-stage">
-        <img class="fpp-portrait" id="fpp-img" src="./assets/${intro.image}" alt="Cage Intro" />
+        <img class="fpp-portrait" id="fpp-img" src="./${intro.image}" alt="Cage Intro" />
         <canvas class="fpp-canvas" id="fpp-canvas"></canvas>
         <div class="fpp-hud">
           <div class="hud-top-row">
@@ -716,7 +716,7 @@
     const solved = state.solvedLevels.has(lvl.level);
     viewport.innerHTML = `
       <div class="fpp-stage">
-        <img class="fpp-portrait" id="fpp-img" src="./assets/${lvl.image}" alt="${lvl.codename}" />
+        <img class="fpp-portrait" id="fpp-img" src="./${lvl.image}" alt="${lvl.codename}" />
         <canvas class="fpp-canvas" id="fpp-canvas"></canvas>
         <div class="fpp-hud">
           <div>
@@ -1179,7 +1179,7 @@
 
     const cards = [
       `<div class="vault-card unlocked ${state.introCompleted ? "solved" : ""}" data-intro="1">
-        <img src="./assets/${CATALOG.intro.image}" loading="lazy" />
+        <img src="./${CATALOG.intro.image}" loading="lazy" />
         <div class="vault-card-grad"></div>
         <div class="vault-card-info">
           <div style="font-size:10px;font-weight:800;color:#d93848">ROOM 00</div>
@@ -1192,7 +1192,7 @@
       const solved = state.solvedLevels.has(lvl.level);
       cards.push(`
         <div class="vault-card ${unlocked ? "unlocked" : ""} ${solved ? "solved" : ""}" ${unlocked ? `data-lvl="${lvl.level}"` : ""}>
-          ${unlocked ? `<img src="./assets/${lvl.image}" loading="lazy" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#3e4254;font-size:22px">🔒</div>`}
+          ${unlocked ? `<img src="./${lvl.image}" loading="lazy" />` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#3e4254;font-size:22px">🔒</div>`}
           <div class="vault-card-grad"></div>
           <div class="vault-card-info">
             <div style="font-size:10px;font-weight:800;color:${unlocked ? "#d93848" : "#5a5f75"}">LVL ${String(lvl.level).padStart(2, "0")}</div>
@@ -1224,7 +1224,7 @@
   }
 
   if (!CATALOG) {
-    fetch("./assets/cases.json")
+    fetch("./cases.json")
       .then((r) => r.json())
       .then((data) => {
         CATALOG = data;

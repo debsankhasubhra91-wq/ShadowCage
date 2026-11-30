@@ -6,7 +6,7 @@
       this.dictationEl.preload = "auto";
       this.sfxEl = new Audio();
       this.foleyEl = new Audio();
-      this.ambientEl = new Audio("./assets/audio_1/ambient_loop.wav");
+      this.ambientEl = new Audio("./audio_1/ambient_loop.wav");
       this.ambientEl.loop = true;
 
       this.activeAsset = null;
@@ -154,7 +154,7 @@
 
     playDictation(assetPath) {
       this._unlockCtx();
-      const src = `./assets/${assetPath}`;
+      const src = `./${assetPath}`;
       this.activeAsset = assetPath;
       this.dictationEl.src = src;
       this.dictationEl.volume = this.voiceVol;
@@ -183,7 +183,7 @@
       this._unlockCtx();
       if (this.activeAsset !== assetPath) {
         this.activeAsset = assetPath;
-        this.dictationEl.src = `./assets/${assetPath}`;
+        this.dictationEl.src = `./${assetPath}`;
         this.dictationEl.volume = this.voiceVol;
         this.dictationEl.addEventListener(
           "loadedmetadata",
@@ -227,14 +227,14 @@
       if (pauseDictation && !this.dictationEl.paused) {
         this.dictationEl.pause();
       }
-      this.sfxEl.src = `./assets/${assetPath}`;
+      this.sfxEl.src = `./${assetPath}`;
       this.sfxEl.volume = this.voiceVol;
       this.sfxEl.currentTime = 0;
       this.sfxEl.play().catch(() => {});
     }
 
     playFoley(assetPath) {
-      this.foleyEl.src = `./assets/${assetPath}`;
+      this.foleyEl.src = `./${assetPath}`;
       this.foleyEl.volume = this.ambientSfxVol;
       this.foleyEl.currentTime = 0;
       this.foleyEl.play().catch(() => {});
