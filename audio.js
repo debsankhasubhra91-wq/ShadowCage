@@ -8,9 +8,6 @@
       this.sfxEl.preload = "auto";
       this.foleyEl = new Audio();
       this.foleyEl.preload = "auto";
-      this.ambientEl = new Audio("./audio_1/ambient_loop.wav");
-      this.ambientEl.preload = "auto";
-      this.ambientEl.loop = true;
 
       this.activeAsset = null;
       this.isPlaying = false;
@@ -19,8 +16,7 @@
       this.durationSec = 0;
 
       this.voiceVol = 1.0;
-      this.ambientSfxVol = 0.55;
-      this.ambientPaused = false;
+      this.sfxVol = 0.55;
       this.listeners = new Set();
       this._unlocked = false;
 
@@ -105,38 +101,12 @@
       }
     }
 
-    configureVolumes(voiceVol, ambientSfxVol, isAmbientPaused) {
+    configureVolumes(voiceVol, sfxVol) {
       this.voiceVol = Math.max(0, Math.min(1, voiceVol));
-      this.ambientSfxVol = Math.max(0, Math.min(1, ambientSfxVol));
-      this.ambientPaused = !!isAmbientPaused;
+      this.sfxVol = Math.max(0, Math.min(1, sfxVol));
       this.dictationEl.volume = this.voiceVol;
       this.sfxEl.volume = this.voiceVol;
-      this.foleyEl.volume = this.ambientSfxVol;
-      this.ambientEl.volume = this.ambientSfxVol * 0.40;
-      if (this.ambientPaused) {
-        this.ambientEl.pause();
-      }
-    }
-
-    startOrSyncAmbient(shouldPlay) {
-      if (this.ambientPaused || !shouldPlay) {
-        this.ambientEl.pause();
-        return;
-      }
-      this.ambientEl.volume = this.ambientSfxVol * 0.40;
-      if (this.ambientEl.paused) {
-        this._safePlay(this.ambientEl);
-      }
-    }
-
-    pauseAmbient() {
-      this.ambientPaused = true;
-      this.ambientEl.pause();
-    }
-
-    resumeAmbient(shouldPlay) {
-      this.ambientPaused = false;
-      if (shouldPlay) this.startOrSyncAmbient(true);
+      this.foleyEl.volume = this.sfxVol;
     }
 
     playDictation(assetPath) {
@@ -232,7 +202,7 @@
       this.foleyEl.pause();
       this.foleyEl.src = `./${assetPath}`;
       this.foleyEl.load();
-      this.foleyEl.volume = this.ambientSfxVol;
+      this.foleyEl.volume = this.sfxVol;
       this._safePlay(this.foleyEl);
     }
 

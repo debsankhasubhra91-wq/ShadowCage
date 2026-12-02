@@ -49,7 +49,6 @@
     introReplyText: null,
     chaosCaption: "LIGHTS CUT OUT...",
 
-    isAmbientPaused: !!saved.isAmbientPaused,
     voiceVolume: saved.voiceVolume ?? 1.0,
     ambientSfxVolume: saved.ambientSfxVolume ?? 0.55,
     roomLight: saved.roomLight ?? 0.35,
@@ -62,7 +61,7 @@
     hotspotToast: null
   };
 
-  AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume, state.isAmbientPaused);
+  AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume);
 
   let transitionTimer = null;
   let naughtyTimer = null;
@@ -90,7 +89,6 @@
       unlockedLevel: state.unlockedLevel,
       solvedLevels: Array.from(state.solvedLevels),
       introCompleted: state.introCompleted,
-      isAmbientPaused: state.isAmbientPaused,
       voiceVolume: state.voiceVolume,
       ambientSfxVolume: state.ambientSfxVolume,
       roomLight: state.roomLight,
@@ -152,7 +150,6 @@
     state.introReplyText = null;
     state.isCaseBoxOpen = false;
     state.showSettings = false;
-    AudioCtrl.startOrSyncAmbient(true);
     AudioCtrl.playDictation("audio_1/intro_rules.mp3");
     render();
   }
@@ -185,7 +182,6 @@
     clearHardcoreTimer();
     clearTimeout(transitionTimer);
     AudioCtrl.stopAll();
-    AudioCtrl.startOrSyncAmbient(false);
     state.phase = "BLACKOUT";
     state.isCaseBoxOpen = false;
     state.showSettings = false;
@@ -217,7 +213,6 @@
     state.hotspotToast = null;
     persistProgress();
 
-    AudioCtrl.startOrSyncAmbient(true);
     if (autoPlay) {
       AudioCtrl.playDictation(currentLevelData().dictationAudio);
     }
@@ -401,9 +396,6 @@
           <button class="chip-toggle ${state.hardcoreMode ? "active-crimson" : ""}" id="btn-hc">
             ⏱ ${state.hardcoreMode ? "HARDCORE: 90s" : "NORMAL MODE"}
           </button>
-          <button class="chip-toggle ${!state.isAmbientPaused ? "active-amber" : ""}" id="btn-bgm">
-            ${state.isAmbientPaused ? "🔇 MUSIC PAUSED" : "🎵 AMBIENT ON"}
-          </button>
         </div>
         ${
           state.introCompleted || state.solvedLevels.size > 0
@@ -418,19 +410,11 @@
     if (rIntro) rIntro.onclick = enterPrologue;
     viewport.querySelector("#btn-vault").onclick = () => {
       AudioCtrl.stopAll();
-      AudioCtrl.startOrSyncAmbient(false);
       state.phase = "VAULT";
       render();
     };
     viewport.querySelector("#btn-hc").onclick = () => {
       state.hardcoreMode = !state.hardcoreMode;
-      persistProgress();
-      render();
-    };
-    viewport.querySelector("#btn-bgm").onclick = () => {
-      state.isAmbientPaused = !state.isAmbientPaused;
-      if (state.isAmbientPaused) AudioCtrl.pauseAmbient();
-      else AudioCtrl.resumeAmbient(false);
       persistProgress();
       render();
     };
@@ -778,7 +762,6 @@
     viewport.querySelector("#btn-vault").onclick = () => {
       clearHardcoreTimer();
       AudioCtrl.stopAll();
-      AudioCtrl.startOrSyncAmbient(false);
       state.phase = "VAULT";
       render();
     };
@@ -1020,7 +1003,6 @@
           if (lvl.level >= 74) {
             clearHardcoreTimer();
             AudioCtrl.stopAll();
-            AudioCtrl.startOrSyncAmbient(false);
             state.phase = "FINAL";
             render();
           } else {
@@ -1064,14 +1046,6 @@
             <input type="range" min="0" max="100" value="${Math.round(state.characterMotion * 100)}" class="seek-slider" id="st-motion" />
           </div>
 
-          <div class="setting-row">
-            <div>
-              <div style="font-size:14px;font-weight:600">Background Ambient Music</div>
-              <div style="font-size:11px;color:#8c92a8">Rain, low drone &amp; room atmosphere</div>
-            </div>
-            <input type="checkbox" id="st-bgm" ${!state.isAmbientPaused ? "checked" : ""} style="width:20px;height:20px;accent-color:#d93848" />
-          </div>
-
           <div class="slider-col">
             <div class="setting-row">
               <span style="font-size:13px">Female Voice Volume</span>
@@ -1082,7 +1056,7 @@
 
           <div class="slider-col">
             <div class="setting-row">
-              <span style="font-size:13px">Ambience &amp; Foley SFX Volume</span>
+              <span style="font-size:13px">Sound Effects (SFX) Volume</span>
               <span id="st-sfx-lbl" style="font-size:12px;font-weight:700;color:#e0a96d">${Math.round(state.ambientSfxVolume * 100)}%</span>
             </div>
             <input type="range" min="0" max="100" value="${Math.round(state.ambientSfxVolume * 100)}" class="seek-slider" id="st-sfx" />
@@ -1130,22 +1104,16 @@
       syncLabels();
       persistProgress();
     };
-    wrap.querySelector("#st-bgm").onchange = (e) => {
-      state.isAmbientPaused = !e.target.checked;
-      if (state.isAmbientPaused) AudioCtrl.pauseAmbient();
-      else AudioCtrl.resumeAmbient(state.phase === "PROLOGUE" || state.phase === "ROOM");
-      persistProgress();
-    };
     wrap.querySelector("#st-voice").oninput = (e) => {
       state.voiceVolume = e.target.value / 100;
       wrap.querySelector("#st-voice-lbl").textContent = `${e.target.value}%`;
-      AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume, state.isAmbientPaused);
+      AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume);
       persistProgress();
     };
     wrap.querySelector("#st-sfx").oninput = (e) => {
       state.ambientSfxVolume = e.target.value / 100;
       wrap.querySelector("#st-sfx-lbl").textContent = `${e.target.value}%`;
-      AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume, state.isAmbientPaused);
+      AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume);
       persistProgress();
     };
     wrap.querySelector("#st-hc").onchange = (e) => {
