@@ -58,7 +58,8 @@
 
     flashlightEnabled: false,
     discoveredHotspots: new Set(),
-    hotspotToast: null
+    hotspotToast: null,
+    showCaseBoxHint: false
   };
 
   AudioCtrl.configureVolumes(state.voiceVolume, state.ambientSfxVolume);
@@ -66,6 +67,7 @@
   let transitionTimer = null;
   let naughtyTimer = null;
   let hotspotTimer = null;
+  let caseHintTimer = null;
   let hardcoreInterval = null;
   let rafId = null;
 
@@ -142,8 +144,15 @@
     }
   }
 
+  function clearCaseHintTimer() {
+    clearTimeout(caseHintTimer);
+    caseHintTimer = null;
+    state.showCaseBoxHint = false;
+  }
+
   function enterPrologue() {
     clearHardcoreTimer();
+    clearCaseHintTimer();
     AudioCtrl.stopAll();
     state.phase = "PROLOGUE";
     state.introStage = 0;
@@ -180,6 +189,7 @@
 
   function triggerBlackout(targetLevel, caption) {
     clearHardcoreTimer();
+    clearCaseHintTimer();
     clearTimeout(transitionTimer);
     AudioCtrl.stopAll();
     state.phase = "BLACKOUT";
@@ -199,6 +209,7 @@
 
   function enterRoom(levelNum, autoPlay) {
     clearHardcoreTimer();
+    clearCaseHintTimer();
     AudioCtrl.stopAll();
     state.phase = "ROOM";
     state.currentLevel = Math.max(1, Math.min(74, levelNum));
@@ -211,12 +222,23 @@
     state.naughtyLine = null;
     state.discoveredHotspots = new Set();
     state.hotspotToast = null;
+    state.showCaseBoxHint = state.currentLevel <= 3;
     persistProgress();
 
     if (autoPlay) {
       AudioCtrl.playDictation(currentLevelData().dictationAudio);
     }
     if (state.hardcoreMode) startHardcoreTimer();
+    if (state.showCaseBoxHint) {
+      caseHintTimer = setTimeout(() => {
+        state.showCaseBoxHint = false;
+        const hintEl = viewport.querySelector("#case-box-hint");
+        if (hintEl) {
+          hintEl.classList.add("hiding");
+          setTimeout(() => hintEl.remove(), 360);
+        }
+      }, 4500);
+    }
     render();
   }
 
@@ -731,6 +753,14 @@
                     🔦 ${state.flashlightEnabled ? "LIGHT ON" : "FLASHLIGHT"}
                   </button>
                 </div>
+                ${
+                  state.showCaseBoxHint && lvl.level <= 3
+                    ? `<div class="case-box-hint-callout" id="case-box-hint">
+                         <span>For Solving The Case Click On The Case Box</span>
+                         <span class="case-box-hint-arrow">⬆</span>
+                       </div>`
+                    : ""
+                }
               </div>
             </div>
             <div class="hotspot-toast" id="hotspot-toast" style="display:${state.hotspotToast ? "block" : "none"}">
@@ -761,11 +791,15 @@
     viewport.querySelector("#btn-settings").onclick = () => { state.showSettings = true; renderSettingsModal(); };
     viewport.querySelector("#btn-vault").onclick = () => {
       clearHardcoreTimer();
+      clearCaseHintTimer();
       AudioCtrl.stopAll();
       state.phase = "VAULT";
       render();
     };
     viewport.querySelector("#btn-casebox").onclick = () => {
+      clearCaseHintTimer();
+      const hintEl = viewport.querySelector("#case-box-hint");
+      if (hintEl) hintEl.remove();
       AudioCtrl.playFoley("audio_1/sfx_uv_click.wav");
       AudioCtrl.vibrateTap(false);
       state.isCaseBoxOpen = true;
